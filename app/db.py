@@ -71,13 +71,17 @@ class AuditEvent(Base):
 
 
 class Database:
-    def __init__(self, url: str):
+    def __init__(self, url: str, iam_region: str | None = None):
         kwargs: dict[str, Any] = {}
         if url.startswith("sqlite"):
             kwargs["connect_args"] = {"timeout": 30}
         else:
             kwargs.update(pool_pre_ping=True, pool_size=10, max_overflow=10)
         self.engine: AsyncEngine = create_async_engine(url, **kwargs)
+        if iam_region:
+            from app.db_auth import use_iam_auth
+
+            use_iam_auth(self.engine, url, iam_region)
         self.sessionmaker = async_sessionmaker(self.engine, expire_on_commit=False)
 
     async def create_all(self) -> None:

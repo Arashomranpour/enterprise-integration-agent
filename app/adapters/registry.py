@@ -41,7 +41,7 @@ def build_adapter(system: str, name: str, settings: Settings) -> Any:
 
     timeout = settings.integration_timeout_s
     if name == "mock":
-        store = MockStore.for_url(settings.effective_mock_database_url)
+        store = MockStore.for_url(settings.effective_mock_database_url, settings.db_iam_region)
         return {
             "crm": MockCRMAdapter,
             "erp": MockERPAdapter,
@@ -65,7 +65,7 @@ def build_adapter(system: str, name: str, settings: Settings) -> Any:
         # The real MCP protocol, with the mock systems' servers hosted in this process.
         from app.mcp_servers.servers import build_crm_server, build_erp_server, build_ticketing_server
 
-        store = MockStore.for_url(settings.effective_mock_database_url)
+        store = MockStore.for_url(settings.effective_mock_database_url, settings.db_iam_region)
         if system == "crm":
             return mcp_client.McpCRMAdapter(build_crm_server(MockCRMAdapter(store)), timeout)
         if system == "erp":

@@ -8,8 +8,12 @@ Each system sits behind an **adapter**. Replacing the mock CRM with HubSpot or S
 class and changing one environment variable: the agent, the API and the MCP servers stay the same.
 
 ```
-FastAPI · LangGraph · MCP (CRM, ERP, ticketing servers) · PostgreSQL · Redis / SQS · DeepEval · Docker · Terraform · AWS Lambda
+FastAPI · LangGraph · MCP (CRM, ERP, ticketing servers) · PostgreSQL · Redis / SQS · DeepEval · Docker · Terraform · AWS (CloudFront + Lambda + Aurora Serverless demo, ECS Fargate reference)
 ```
+
+**Live demo: https://d1t9d15cv03hyf.cloudfront.net**: paste your own [Groq API key](https://console.groq.com/keys)
+(free; it is used for your request only and never stored), connect as `demo-intake` to file a complaint, then
+as `demo-supervisor` to approve it. The first request after a quiet spell takes ~30 s while the database wakes up.
 
 ## The workflow
 
@@ -175,6 +179,10 @@ uv run uvicorn app.api.main:app --reload
 Open http://localhost:8000, connect with `demo-intake` to submit a complaint, then with `demo-supervisor` to
 approve it. API docs are at `/docs`.
 
+To go through the MCP protocol without starting the servers, set every `*_ADAPTER=mcp_local`: the mock
+systems' MCP servers then run inside the API process. `RUN_JOBS_IN_REQUEST=true` runs each job inside the
+request that created it, for serverless hosts that freeze after responding.
+
 ### Full stack with Docker
 
 Postgres, Redis, the three MCP servers, the API and a worker. The agent reaches every system through MCP.
@@ -213,7 +221,7 @@ only), ORD-5004 (outside the window: escalated), `tom.becker@example.com` (risk 
 ## Tests and evaluation
 
 ```bash
-uv run pytest -q                                   # 62 tests: contract, workflow, API, policy, permissions
+uv run pytest -q                                   # 63 tests: contract, workflow, API, policy, permissions
 uv run deepeval test run evals/test_agent_eval.py  # agent evaluation
 ```
 
@@ -228,51 +236,74 @@ is marked as an expected miss for the heuristic.
 
 ## Deploy to AWS
 
-Two Terraform layouts, same application image and code:
+Two Terraform layouts for the same code:
 
-| | [`infra/terraform`](infra/terraform) (deployed demo) | [`infra/terraform-ecs`](infra/terraform-ecs) (production reference) |
+| | [`infra/terraform`](infra/terraform): live demo | [`infra/terraform-ecs`](infra/terraform-ecs): production reference |
 |---|---|---|
-| Compute | One Lambda function + Function URL | ECS Fargate: API behind an ALB, autoscaled worker, three MCP services |
-| Jobs | Run inside the request (`RUN_JOBS_IN_REQUEST`) | SQS with dead-letter queue |
-| MCP servers | In-process (`*_ADAPTER=mcp_local`): same protocol, no extra services | Separate services over Service Connect |
-| Database | Any Postgres URL (Neon free tier) | RDS PostgreSQL, password in Secrets Manager |
-| Cost when idle | ~$0 (pay per request; ECR storage is cents) | ~$4/day (NAT, ALB, RDS, Fargate) |
-| AWS services | Lambda, ECR, CloudWatch Logs, IAM | VPC, ECS, ALB, RDS, SQS, ECR, Secrets Manager, CloudWatch, IAM |
+| Entry point | CloudFront (HTTPS) | Application Load Balancer |
+| Compute | One Lambda function (API, jobs, MCP servers in-process) | ECS Fargate: API, autoscaled worker, three MCP services |
+| Jobs | Finish inside the request | SQS with dead-letter queue |
+| Database | Aurora PostgreSQL Serverless v2, scales to zero, IAM sign-in | RDS PostgreSQL, password in Secrets Manager |
+| Groq | Each visitor brings their own key | Own key per request, or a server key |
+| Cost when idle | ~$0: billed per request (plus Aurora storage) | ~$4/day (NAT, ALB, RDS, Fargate) |
 
-### Pay-as-you-go demo (Lambda)
+### Live demo: CloudFront + Lambda + Aurora Serverless
 
-1. Create a free Postgres database at [neon.tech](https://neon.tech) (AWS us-east-1) and copy its connection string.
-2. Deploy:
+```mermaid
+flowchart LR
+    U[Browser] -->|HTTPS| CF[CloudFront]
+    CF --> FN
+    subgraph FN[Lambda function]
+        API[FastAPI + LangGraph] -->|MCP| M[CRM / ERP / ticketing<br/>MCP servers]
+    end
+    API -->|IAM token, TLS| DB[(Aurora PostgreSQL<br/>Serverless v2, min 0 ACU)]
+    M --> DB
+    API -.->|visitor's own key| G[Groq]
+```
+
+- **Pay per use.** No VPC, NAT gateway, load balancer or always-on server. Lambda and CloudFront bill per
+  request; Aurora pauses at 0 ACU when idle (the first request after a pause waits ~15 s while it resumes).
+- **No stored secrets.** The function signs a 15-minute IAM token for each database connection
+  ([`app/db_auth.py`](app/db_auth.py)); its role may connect only as `eia_app`. No Groq key is held either:
+  visitors paste their own, it is checked against Groq's model list (no tokens spent) and used in memory for
+  that run.
+- **Same agent.** The [Lambda Web Adapter](https://github.com/aws/aws-lambda-web-adapter) runs the FastAPI app
+  unchanged; `RUN_JOBS_IN_REQUEST=true` finishes each workflow step inside its request, and
+  `*_ADAPTER=mcp_local` hosts the mock systems' MCP servers in the same process.
+
+Needs an Aurora PostgreSQL Serverless v2 cluster with IAM authentication (on AWS free-plan accounts, create
+one with *express configuration*; it can be shared with other projects).
 
 ```bash
+uv run python scripts/aurora_init.py <cluster-id>     # once: database `eia` + IAM-only role `eia_app`
+
 cd infra/terraform
-cp terraform.tfvars.example terraform.tfvars          # paste the Neon URL; optionally replace the demo API keys
+cp terraform.tfvars.example terraform.tfvars          # set aurora_cluster_identifier
 terraform init
-terraform apply -target=aws_ecr_repository.app        # creates the image repository
+terraform apply -target=aws_ecr_repository.app        # the image repository
 
 REPO=$(terraform output -raw ecr_repository_url)
 aws ecr get-login-password | docker login --username AWS --password-stdin ${REPO%%/*}
 docker build --platform linux/amd64 --provenance=false -f ../../Dockerfile.lambda -t $REPO:latest ../..
 docker push $REPO:latest
 
-terraform apply                                       # Lambda + public URL; prints `url`
+terraform apply                                       # Lambda, IAM, CloudFront; prints `url`
 ```
 
-[`Dockerfile.lambda`](Dockerfile.lambda) adds the [AWS Lambda Web Adapter](https://github.com/aws/aws-lambda-web-adapter),
-so the FastAPI app runs unchanged. Visitors bring their own Groq key; the function holds none. After pushing a
-new image, run `aws lambda update-function-code --function-name eia-demo --image-uri $REPO:latest`.
-`terraform destroy` removes everything.
+To roll out a new image: push it, then
+`aws lambda update-function-code --function-name eia-demo --image-uri $REPO:latest`.
+`terraform destroy` removes everything it created (the Aurora cluster is not managed here).
 
-### Production layout (ECS)
+### Production layout: ECS Fargate
 
-`infra/terraform-ecs` creates a VPC, RDS PostgreSQL, SQS with a dead-letter queue and alarm, ECR, an ECS
-Fargate cluster running the API (behind an ALB), the worker (scaled on queue depth) and the three MCP servers
-(private, reached through ECS Service Connect), CloudWatch logs and least-privilege IAM roles. Deploy it the
-same way with the main `Dockerfile`.
+[`infra/terraform-ecs`](infra/terraform-ecs) creates a VPC, RDS PostgreSQL (password managed by RDS in Secrets
+Manager), SQS with a dead-letter queue and alarm, ECR, an ECS Fargate cluster running the API behind an ALB,
+the worker (scaled on queue depth) and the three MCP servers (private, reached through ECS Service Connect),
+CloudWatch logs and least-privilege IAM roles. It uses the main `Dockerfile`.
 
-Before production: remote encrypted state (the backend block is in `versions.tf`), HTTPS with an ACM
-certificate, your identity provider instead of API keys, Alembic migrations instead of `create_all`, and the
-real adapters.
+Before production: remote encrypted state (the backend block is in `versions.tf`), HTTPS with your own
+domain, your identity provider instead of API keys, Alembic migrations instead of `create_all`, and the real
+adapters.
 
 ## Project layout
 
@@ -288,6 +319,7 @@ app/
 policies/          company policy (rules + documents)
 evals/             DeepEval scenarios, harness, metrics
 tests/             pytest suite
-infra/terraform/      AWS Lambda (pay-as-you-go demo)
+infra/terraform/      AWS live demo (CloudFront + Lambda + Aurora Serverless)
 infra/terraform-ecs/  AWS ECS Fargate (production reference)
+scripts/              one-time Aurora database setup
 ```

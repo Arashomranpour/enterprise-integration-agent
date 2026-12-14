@@ -1,6 +1,10 @@
 output "url" {
-  description = "Approvals console and API."
-  value       = aws_lambda_function_url.app.function_url
+  description = "Approvals console and API (HTTPS, through CloudFront)."
+  value       = "https://${aws_cloudfront_distribution.app.domain_name}"
+}
+
+output "function_url" {
+  value = aws_lambda_function_url.app.function_url
 }
 
 output "ecr_repository_url" {

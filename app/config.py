@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     db_name: str = "eia"
     db_user: str | None = None
     db_password: SecretStr | None = None
+    # Amazon RDS / Aurora IAM authentication: no password, a signed token per connection (AWS_REGION).
+    db_iam_auth: bool = False
+
+    @property
+    def db_iam_region(self) -> str | None:
+        return self.aws_region if self.db_iam_auth else None
 
     @model_validator(mode="after")
     def _assemble_database_url(self) -> Settings:

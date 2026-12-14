@@ -7,7 +7,7 @@ terraform {
     }
   }
   # For a team, keep state in S3:
-  # backend "s3" { bucket = "my-tf-state" key = "eia/serverless.tfstate" region = "us-east-1" use_lockfile = true }
+  # backend "s3" { bucket = "my-tf-state" key = "eia/demo.tfstate" region = "us-east-1" use_lockfile = true }
 }
 
 provider "aws" {
@@ -20,6 +20,8 @@ provider "aws" {
     }
   }
 }
+
+data "aws_caller_identity" "current" {}
 
 locals {
   name = "${var.project}-${var.environment}"

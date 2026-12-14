@@ -18,7 +18,7 @@ from app.runs import RunStore
 
 
 @contextlib.asynccontextmanager
-async def open_checkpointer(url: str):
+async def open_checkpointer(url: str, iam_region: str | None = None):
     """memory | sqlite:///path | postgresql://..."""
     if url == "memory":
         yield InMemorySaver()
@@ -34,8 +34,14 @@ async def open_checkpointer(url: str):
 
         # A pool that checks each connection before use: serverless Postgres (and Lambda freezing
         # between requests) drops idle connections, which a single long-lived connection can't survive.
+        extra: dict[str, Any] = {}
+        if iam_region:
+            from app.db_auth import iam_connection_class
+
+            extra["connection_class"] = iam_connection_class(url, iam_region)
         async with AsyncConnectionPool(
             url,
+            **extra,
             min_size=0,
             max_size=5,
             open=False,

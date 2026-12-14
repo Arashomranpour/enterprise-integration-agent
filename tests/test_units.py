@@ -231,3 +231,19 @@ async def test_inline_queue_in_request_runs_before_returning():
     q.bind(handler)
     await q.enqueue(Job("start_workflow", "run-1"))
     assert done == ["run-1"]
+
+
+def test_iam_auth_signs_a_token_per_connection(monkeypatch):
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from app import db_auth
+
+    calls: list[tuple] = []
+    monkeypatch.setattr(db_auth, "iam_token", lambda *a: calls.append(a) or f"token-{len(calls)}")
+    url = "postgresql+psycopg://eia_app@db.example.com:5432/eia"
+    engine = create_async_engine(url)
+    db_auth.use_iam_auth(engine, url, "us-east-1")
+    params: dict = {}
+    engine.sync_engine.dialect.dispatch.do_connect(engine.sync_engine.dialect, None, [], params)
+    assert params == {"password": "token-1", "sslmode": "require"}
+    assert calls == [("db.example.com", 5432, "eia_app", "us-east-1")]

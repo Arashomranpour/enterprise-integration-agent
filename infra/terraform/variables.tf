@@ -14,29 +14,31 @@ variable "region" {
 }
 
 variable "image_tag" {
-  description = "Tag of the image pushed to the ECR repository (see README: Deploy to AWS)."
-  type        = string
-  default     = "latest"
+  type    = string
+  default = "latest"
 }
 
-variable "database_url" {
-  description = "Postgres connection string, e.g. from Neon (free tier): postgresql://user:pass@host/db?sslmode=require"
+variable "aurora_cluster_identifier" {
+  description = "An existing Aurora PostgreSQL Serverless v2 cluster with IAM authentication (express configuration works, min capacity 0)."
   type        = string
-  sensitive   = true
+}
+
+variable "db_name" {
+  type    = string
+  default = "eia"
+}
+
+variable "db_user" {
+  description = "Database role the function signs in as with IAM (created by scripts/aurora_init.py)."
+  type        = string
+  default     = "eia_app"
 }
 
 variable "api_keys_json" {
   description = "JSON map of API key -> {user_id, role}. The defaults are the public demo keys from the README."
   type        = string
   sensitive   = true
-  default     = <<-EOT
-    {"demo-intake":{"user_id":"web-form","role":"intake"},
-     "demo-agent":{"user_id":"sam","role":"support_agent"},
-     "demo-supervisor":{"user_id":"pat","role":"supervisor"},
-     "demo-finance":{"user_id":"fin","role":"finance_manager"},
-     "demo-auditor":{"user_id":"aud","role":"auditor"},
-     "demo-admin":{"user_id":"root","role":"admin"}}
-  EOT
+  default     = "{\"demo-intake\":{\"user_id\":\"web-form\",\"role\":\"intake\"},\"demo-agent\":{\"user_id\":\"sam.support\",\"role\":\"support_agent\"},\"demo-supervisor\":{\"user_id\":\"pat.supervisor\",\"role\":\"supervisor\"},\"demo-finance\":{\"user_id\":\"fran.finance\",\"role\":\"finance_manager\"},\"demo-auditor\":{\"user_id\":\"alex.audit\",\"role\":\"auditor\"},\"demo-admin\":{\"user_id\":\"root\",\"role\":\"admin\"}}"
 }
 
 variable "groq_model" {

@@ -98,19 +98,23 @@ class MockStore:
 
     _instances: dict[str, MockStore] = {}
 
-    def __init__(self, url: str):
+    def __init__(self, url: str, iam_region: str | None = None):
         if url.startswith("sqlite"):
             self.engine: AsyncEngine = create_async_engine(url, connect_args={"timeout": 30})
         else:
             self.engine = create_async_engine(url, pool_pre_ping=True)
+            if iam_region:
+                from app.db_auth import use_iam_auth
+
+                use_iam_auth(self.engine, url, iam_region)
         self.sessionmaker = async_sessionmaker(self.engine, expire_on_commit=False)
         self._ready = False
         self._lock = asyncio.Lock()
 
     @classmethod
-    def for_url(cls, url: str) -> MockStore:
+    def for_url(cls, url: str, iam_region: str | None = None) -> MockStore:
         if url not in cls._instances:
-            cls._instances[url] = cls(url)
+            cls._instances[url] = cls(url, iam_region)
         return cls._instances[url]
 
     async def ensure_ready(self) -> None:

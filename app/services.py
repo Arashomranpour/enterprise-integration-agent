@@ -39,14 +39,14 @@ class Services:
 async def build_services(
     settings: Settings, *, adapters: Adapters | None = None, queue: JobQueue | None = None
 ) -> AsyncIterator[Services]:
-    db = Database(settings.database_url)
+    db = Database(settings.database_url, settings.db_iam_region)
     await db.create_all()
     audit, runs = AuditLog(db), RunStore(db)
     adapters = adapters or build_adapters(settings)
     gateway = ToolGateway(
         adapters, audit, timeout_s=settings.integration_timeout_s, max_attempts=settings.integration_max_attempts
     )
-    async with open_checkpointer(settings.effective_checkpoint_url) as checkpointer:
+    async with open_checkpointer(settings.effective_checkpoint_url, settings.db_iam_region) as checkpointer:
         engine = WorkflowEngine(checkpointer, gateway, load_policy(settings.policy_file), audit, runs)
         q = queue or build_queue(settings)
         services = Services(settings, db, adapters, audit, runs, engine, q)
