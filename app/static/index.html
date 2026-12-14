@@ -3,159 +3,507 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Integration Agent Console</title>
+<title>Enterprise Integration Agent</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><path d='M9 16h6m2 0h6M16 9v6m0 2v6' stroke='white' stroke-width='2.5' stroke-linecap='round'/></svg>">
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6a7285; --line:#e3e6ec; --accent:#2f5bea;
-          --ok:#1f8a5b; --warn:#b26a00; --bad:#c23b3b; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; gap:12px; align-items:center; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); }
-  header h1 { font-size:16px; margin:0 auto 0 0; }
-  input, select, textarea, button { font:inherit; }
-  input, select, textarea { border:1px solid var(--line); border-radius:6px; padding:6px 8px; background:#fff; }
-  button { border:0; border-radius:6px; padding:7px 12px; background:var(--accent); color:#fff; cursor:pointer; }
-  button.secondary { background:#eef1f6; color:var(--ink); }
-  button.bad { background:var(--bad); }
-  main { display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:16px 20px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:16px; }
-  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 10px; }
-  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
-  form input, form textarea { width:100%; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .list > div { padding:8px; border-radius:6px; cursor:pointer; border:1px solid transparent; }
-  .list > div:hover, .list > div.sel { background:#f0f4ff; border-color:#d6e0ff; }
-  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#eef1f6; }
-  .s-completed { background:#e2f4ea; color:var(--ok); } .s-awaiting_approval { background:#fff2dc; color:var(--warn); }
-  .s-escalated, .s-failed { background:#fbe5e5; color:var(--bad); } .s-rejected { background:#eee; }
-  .muted { color:var(--muted); } .mono { font-family:ui-monospace, Consolas, monospace; font-size:12px; }
-  pre { white-space:pre-wrap; background:#f7f8fb; border:1px solid var(--line); border-radius:6px; padding:8px; margin:6px 0; }
-  table { width:100%; border-collapse:collapse; } td, th { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  #toast { position:fixed; bottom:16px; right:16px; background:var(--ink); color:#fff; padding:10px 14px; border-radius:8px; display:none; max-width:420px; }
+  :root {
+    --bg:#f4f5fa; --panel:#fff; --ink:#151a2d; --ink2:#3b4257; --muted:#6b7389; --line:#e4e7f0; --soft:#f7f8fc;
+    --accent:#4f46e5; --accent-ink:#fff; --accent-soft:#eef0ff; --accent-line:#d9dcff;
+    --ok:#12805c; --ok-soft:#e3f5ee; --warn:#a65d00; --warn-soft:#fff3de; --bad:#c0353a; --bad-soft:#fde8e8;
+    --shadow:0 1px 2px rgba(21,26,45,.05), 0 4px 16px rgba(21,26,45,.05); --r:14px;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  a { color:var(--accent); }
+  .mono { font-family:ui-monospace, "SF Mono", Consolas, monospace; font-size:12px; }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+
+  /* Top bar */
+  .top { position:sticky; top:0; z-index:5; background:#121630; color:#fff; }
+  .top-in { max-width:1360px; margin:0 auto; display:flex; align-items:center; gap:18px; padding:12px 24px; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:10px; margin-right:auto; }
+  .logo { width:32px; height:32px; border-radius:9px; background:var(--accent); display:grid; place-items:center; }
+  .brand b { font-size:15px; letter-spacing:.01em; }
+  .brand span { display:block; font-size:12px; color:#a8afd0; }
+  .seg { display:flex; background:#1f2546; border-radius:10px; padding:3px; gap:2px; flex-wrap:wrap; }
+  .seg button { border:0; background:transparent; color:#c9cde6; padding:6px 11px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .seg button:hover { color:#fff; background:#2a3160; }
+  .seg button.on { background:#fff; color:#121630; font-weight:600; }
+  .keybox { display:flex; align-items:center; gap:6px; }
+  .keybox input { width:210px; background:#1f2546; border:1px solid #333b6b; color:#fff; border-radius:9px; padding:7px 10px; }
+  .keybox input::placeholder { color:#8e95bd; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border-radius:99px; padding:3px 10px; font-size:12px; font-weight:600; }
+  .chip.ok { background:#163d34; color:#7ee2bd; } .chip.no { background:#3d2a16; color:#ffc07a; }
+  .linkbtn { border:0; background:none; color:#a8afd0; cursor:pointer; font-size:12px; text-decoration:underline; padding:0; }
+
+  .whobar { max-width:1360px; margin:0 auto; padding:10px 24px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .who { background:var(--panel); border:1px solid var(--line); border-radius:99px; padding:5px 12px; font-size:13px; }
+  .who b { font-weight:600; }
+
+  .intro { max-width:1360px; margin:14px auto 0; padding:0 24px; }
+  .intro-in { background:linear-gradient(135deg,#eef0ff,#f6f2ff); border:1px solid var(--accent-line); border-radius:var(--r); padding:16px 20px; display:grid; grid-template-columns: 1fr auto; gap:16px; align-items:center; }
+  .intro h1 { margin:0 0 4px; font-size:18px; }
+  .intro ol { margin:6px 0 0; padding-left:20px; color:var(--ink2); }
+  .intro ol li { margin:2px 0; }
+
+  main { max-width:1360px; margin:0 auto; padding:16px 24px 40px; display:grid; grid-template-columns:380px 1fr; gap:18px; align-items:start; }
+  @media (max-width: 960px) {
+    main { grid-template-columns:1fr; } .intro-in { grid-template-columns:1fr; } .intro-in > .btn { justify-self:start; }
+    .top { position:static; } .top-in { gap:10px; padding:10px 16px; } .brand span { display:none; }
+    .keybox input { width:180px; }
+  }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); margin-bottom:18px; }
+  .panel-h { display:flex; align-items:center; gap:8px; padding:14px 16px 0; }
+  .panel-h h2 { font-size:13px; margin:0 auto 0 0; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:700; }
+  .panel-b { padding:12px 16px 16px; }
+  .count { background:var(--accent-soft); color:var(--accent); border-radius:99px; font-size:12px; font-weight:700; padding:1px 8px; }
+
+  label { display:block; font-size:12px; font-weight:600; color:var(--ink2); margin:10px 0 4px; }
+  input.f, textarea.f, select.f { width:100%; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:var(--soft); }
+  input.f:focus, textarea.f:focus, select.f:focus { outline:2px solid var(--accent-line); border-color:var(--accent); background:#fff; }
+  .btn { border:0; border-radius:10px; padding:9px 14px; background:var(--accent); color:var(--accent-ink); cursor:pointer; font-weight:600; }
+  .btn:hover { filter:brightness(1.07); } .btn:disabled { opacity:.55; cursor:default; }
+  .btn.ghost { background:var(--soft); color:var(--ink); border:1px solid var(--line); }
+  .btn.ok { background:var(--ok); } .btn.bad { background:var(--bad); }
+  .btn.sm { padding:5px 10px; font-size:12px; }
+
+  .scen { display:flex; flex-wrap:wrap; gap:6px; }
+  .scen button { border:1px solid var(--line); background:var(--soft); border-radius:99px; padding:4px 10px; font-size:12px; cursor:pointer; }
+  .scen button:hover { border-color:var(--accent); color:var(--accent); }
+  .scen button.on { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); font-weight:600; }
+
+  .item { display:block; width:100%; text-align:left; border:1px solid transparent; background:none; padding:10px; border-radius:10px; cursor:pointer; }
+  .item:hover { background:var(--soft); border-color:var(--line); }
+  .item.sel { background:var(--accent-soft); border-color:var(--accent-line); }
+  .item .t { display:flex; gap:8px; align-items:center; }
+  .item .t b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .empty { padding:14px; text-align:center; color:var(--muted); font-size:13px; background:var(--soft); border-radius:10px; }
+
+  .pill { display:inline-block; border-radius:99px; padding:1px 9px; font-size:11.5px; font-weight:700; white-space:nowrap; background:#eceef5; color:var(--ink2); }
+  .s-completed { background:var(--ok-soft); color:var(--ok); }
+  .s-awaiting_approval { background:var(--warn-soft); color:var(--warn); }
+  .s-escalated, .s-failed { background:var(--bad-soft); color:var(--bad); }
+  .s-running, .s-executing, .s-received { background:var(--accent-soft); color:var(--accent); }
+
+  /* Run detail */
+  .hero { padding:18px 20px; }
+  .hero-t { display:flex; gap:12px; align-items:flex-start; }
+  .hero h3 { margin:0; font-size:19px; flex:1; }
+  .quote { margin:10px 0 0; padding:10px 14px; background:var(--soft); border-left:3px solid var(--accent-line); border-radius:8px; color:var(--ink2); }
+
+  .steps { display:grid; grid-template-columns:repeat(8, 1fr); gap:0; padding:4px 20px 20px; }
+  @media (max-width: 1100px) { .steps { grid-template-columns:repeat(4, 1fr); row-gap:14px; } .step:nth-child(5)::before { display:none; } }
+  .step { position:relative; text-align:center; font-size:11.5px; color:var(--muted); padding:0 4px; }
+  .step .dot { width:30px; height:30px; border-radius:50%; margin:0 auto 6px; display:grid; place-items:center; font-weight:700; font-size:12px;
+               background:#eceef5; color:var(--muted); position:relative; z-index:1; border:2px solid #fff; box-shadow:0 0 0 1px var(--line); }
+  .step::before { content:""; position:absolute; top:15px; left:-50%; width:100%; height:2px; background:var(--line); }
+  .step:first-child::before { display:none; }
+  .step.done .dot { background:var(--ok); color:#fff; box-shadow:0 0 0 1px var(--ok); } .step.done::before { background:var(--ok); }
+  .step.now .dot { background:var(--warn); color:#fff; box-shadow:0 0 0 4px var(--warn-soft); } .step.now { color:var(--warn); font-weight:600; }
+  .step.stop .dot { background:var(--bad); color:#fff; box-shadow:0 0 0 1px var(--bad); } .step.stop { color:var(--bad); font-weight:600; }
+  .step.done { color:var(--ink2); }
+
+  .facts { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+  @media (max-width: 1100px) { .facts { grid-template-columns:repeat(2, 1fr); } }
+  .fact { background:var(--soft); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .fact .k { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; }
+  .fact .v { font-size:15px; font-weight:600; margin-top:4px; }
+  .fact .s { font-size:12px; color:var(--muted); }
+  .sys { font-size:10px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:0 5px; color:var(--ink2); }
+
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width: 1100px) { .two { grid-template-columns:1fr; } }
+  ul.clean { margin:0; padding-left:18px; } ul.clean li { margin:3px 0; }
+  .ref { display:inline-block; font-size:11px; font-weight:700; background:var(--accent-soft); color:var(--accent); border-radius:6px; padding:0 6px; margin-right:4px; }
+
+  .proposal { border:1px solid var(--accent-line); background:linear-gradient(180deg,#fbfbff,#fff); }
+  .amount { font-size:26px; font-weight:800; letter-spacing:-.01em; }
+  .action { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--accent); }
+  .email { white-space:pre-wrap; background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:6px 0 0; font-size:13px; }
+  .decide { margin-top:14px; padding:14px; border-radius:12px; background:var(--warn-soft); border:1px solid #f3dcb2; }
+  .decide .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .decide select, .decide input { border:1px solid #ead2a6; background:#fff; border-radius:10px; padding:8px 10px; }
+  .decide input { flex:1; min-width:180px; }
+  .note { margin-top:10px; padding:10px 12px; border-radius:10px; font-size:13px; }
+  .note.ok { background:var(--ok-soft); color:var(--ok); } .note.bad { background:var(--bad-soft); color:var(--bad); }
+  .note.info { background:var(--accent-soft); color:#3730a3; }
+
+  table.upd { width:100%; border-collapse:collapse; }
+  table.upd td { padding:8px 6px; border-top:1px solid var(--line); }
+  table.upd tr:first-child td { border-top:0; }
+
+  .tl { position:relative; margin:4px 0 0; padding-left:20px; }
+  .tl::before { content:""; position:absolute; left:6px; top:4px; bottom:4px; width:2px; background:var(--line); }
+  .ev { position:relative; padding:4px 0 8px; }
+  .ev::before { content:""; position:absolute; left:-18px; top:9px; width:10px; height:10px; border-radius:50%; background:#c9cde0; border:2px solid #fff; }
+  .ev.human::before { background:var(--warn); } .ev.tool::before { background:var(--accent); } .ev.end::before { background:var(--ok); }
+  .ev.fail::before { background:var(--bad); }
+  .ev .h { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  .ev .h b { font-weight:600; }
+  .integrity { display:inline-flex; gap:6px; align-items:center; font-size:12px; font-weight:700; border-radius:99px; padding:2px 10px; }
+  .integrity.ok { background:var(--ok-soft); color:var(--ok); } .integrity.bad { background:var(--bad-soft); color:var(--bad); }
+
+  .placeholder { padding:48px 24px; text-align:center; color:var(--muted); }
+  .placeholder h3 { color:var(--ink); margin:10px 0 4px; }
+
+  /* Busy + toast */
+  #busy { position:fixed; inset:0; background:rgba(18,22,48,.45); display:none; place-items:center; z-index:20; }
+  #busy .box { background:#fff; border-radius:16px; padding:22px 26px; width:min(440px, 90vw); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  #busy h4 { margin:0 0 6px; font-size:16px; }
+  .spin { width:22px; height:22px; border:3px solid var(--accent-soft); border-top-color:var(--accent); border-radius:50%; animation:sp 0.8s linear infinite; display:inline-block; vertical-align:middle; margin-right:8px; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .ticker { margin-top:10px; font-size:13px; color:var(--ink2); min-height:20px; }
+  #toast { position:fixed; bottom:20px; right:20px; z-index:30; background:var(--ink); color:#fff; padding:12px 16px; border-radius:12px; display:none; max-width:440px; box-shadow:0 10px 30px rgba(0,0,0,.2); }
+  #toast.bad { background:var(--bad); }
+  details summary { cursor:pointer; color:var(--muted); font-size:12px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Enterprise Integration Agent</h1>
-  <input id="apiKey" type="password" placeholder="X-API-Key" autocomplete="off" size="16">
-  <input id="groqKey" type="password" placeholder="Groq key (BYOK mode only)" autocomplete="off" size="22">
-  <button class="secondary" onclick="connect()">Connect</button>
-  <span id="who" class="muted"></span>
-</header>
+<div class="top"><div class="top-in">
+  <div class="brand">
+    <div class="logo"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M9 16h6m2 0h6M16 9v6m0 2v6" stroke="white" stroke-width="3" stroke-linecap="round"/></svg></div>
+    <div><b>Enterprise Integration Agent</b><span>CRM · ERP · ticketing · email, with a human in the loop</span></div>
+  </div>
+  <div class="seg" id="roles" role="group" aria-label="Act as"></div>
+  <div class="keybox">
+    <span id="groqChip" class="chip no">Groq key: not set</span>
+    <input id="groqKey" type="password" placeholder="Paste your Groq key (gsk_…)" autocomplete="off" aria-label="Groq API key">
+    <button id="forget" class="linkbtn" style="display:none" onclick="forgetKey()">forget</button>
+  </div>
+</div></div>
+
+<div class="whobar" id="whobar"></div>
+
+<div class="intro" id="intro"><div class="intro-in">
+  <div>
+    <h1>An AI agent that resolves customer complaints across four business systems</h1>
+    <div class="muted">It reads the customer from the CRM and the order from the ERP, checks company policy, proposes a resolution,
+      and waits for a person to approve it before it refunds, emails, closes the ticket and writes an audit trail.</div>
+    <ol>
+      <li>Paste a free <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq API key</a> at the top. It stays in this tab's memory and is never stored.</li>
+      <li>As <b>Intake</b>, pick a scenario and submit it.</li>
+      <li>Switch to <b>Supervisor</b> (or <b>Finance</b> for large amounts) and approve or reject the proposal.</li>
+    </ol>
+  </div>
+  <button class="btn ghost sm" onclick="document.getElementById('intro').remove()">Got it</button>
+</div></div>
+
 <main>
   <section>
-    <div class="card">
-      <h2>New complaint</h2>
-      <form id="complaintForm" onsubmit="submitComplaint(event)">
-        <label>Customer email</label><input name="customer_email" value="maria.lopez@example.com" required>
-        <label>Subject</label><input name="subject" value="Blender arrived broken" required>
-        <label>Message</label><textarea name="body" rows="4" required>My order ORD-5001 arrived with a cracked jug. Please help.</textarea>
-        <div class="row" style="margin-top:10px"><button>Submit</button></div>
-      </form>
+    <div class="panel" id="newPanel">
+      <div class="panel-h"><h2>New complaint</h2></div>
+      <div class="panel-b">
+        <div class="small muted">Try a scenario</div>
+        <div class="scen" id="scenarios"></div>
+        <form id="complaintForm" onsubmit="submitComplaint(event)">
+          <label for="f_email">Customer email</label><input class="f" id="f_email" name="customer_email" required>
+          <label for="f_subject">Subject</label><input class="f" id="f_subject" name="subject" required minlength="3">
+          <label for="f_body">Message</label><textarea class="f" id="f_body" name="body" rows="4" required minlength="10"></textarea>
+          <div style="display:flex; gap:8px; align-items:center; margin-top:12px">
+            <button class="btn" id="submitBtn">Submit complaint</button>
+            <span class="small muted" id="submitHint"></span>
+          </div>
+        </form>
+      </div>
     </div>
-    <div class="card">
-      <div class="row"><h2 style="margin-right:auto">Pending approvals</h2><button class="secondary" onclick="refresh()">Refresh</button></div>
-      <div id="approvals" class="list"></div>
+
+    <div class="panel">
+      <div class="panel-h"><h2>Waiting for approval</h2><span class="count" id="apCount">0</span><button class="btn ghost sm" onclick="refresh()">Refresh</button></div>
+      <div class="panel-b" id="approvals"><div class="empty">Choose a role to load.</div></div>
     </div>
-    <div class="card">
-      <h2>Recent runs</h2>
-      <div id="runs" class="list"></div>
+
+    <div class="panel">
+      <div class="panel-h"><h2>Recent runs</h2></div>
+      <div class="panel-b" id="runs"><div class="empty">Choose a role to load.</div></div>
     </div>
   </section>
-  <section id="detail"><div class="card muted">Connect with an API key, then pick a run.</div></section>
+
+  <section id="detail">
+    <div class="panel placeholder">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#b7bcd3" stroke-width="1.5"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>
+      <h3>No run selected</h3>
+      <div>Submit a complaint or pick a run to see what the agent did, step by step.</div>
+    </div>
+  </section>
 </main>
-<div id="toast"></div>
+
+<div id="busy"><div class="box">
+  <h4><span class="spin"></span><span id="busyTitle">The agent is working</span></h4>
+  <div class="muted small" id="busySub">The first request after a quiet spell can take ~30 s while the database wakes up.</div>
+  <div class="ticker" id="ticker"></div>
+</div></div>
+<div id="toast" role="status"></div>
+
 <script>
-// Keys live in this page's memory only: never stored, never put in URLs.
-let API_KEY = "", GROQ_KEY = "", selected = null;
+// Keys live in this tab's memory only: never stored, never put in URLs.
+const ROLES = [
+  {key: "demo-intake", label: "Intake", hint: "files complaints"},
+  {key: "demo-agent", label: "Support agent", hint: "approves up to $100"},
+  {key: "demo-supervisor", label: "Supervisor", hint: "approves up to $1,000"},
+  {key: "demo-finance", label: "Finance", hint: "approves up to $25,000"},
+  {key: "demo-auditor", label: "Auditor", hint: "read-only"},
+];
+const SCENARIOS = [
+  {label: "Broken blender", email: "maria.lopez@example.com", subject: "Blender arrived broken",
+   body: "My order ORD-5001 arrived with a cracked jug. Please help."},
+  {label: "Wrong item", email: "james.chen@example.com", subject: "Wrong shoes in the box",
+   body: "I ordered running shoes in ORD-5002 but received a completely different model in the wrong size."},
+  {label: "Late delivery", email: "aisha.rahman@example.com", subject: "Desk order is very late",
+   body: "My order ORD-5003 still has not arrived after more than two weeks. This is really frustrating."},
+  {label: "Out of stock", email: "maria.lopez@example.com", subject: "Kettle stopped working",
+   body: "The kettle from order ORD-5007 is defective, it stopped heating after two days."},
+  {label: "Outside window", email: "maria.lopez@example.com", subject: "Lamp flickers",
+   body: "The lamp from order ORD-5004 has started flickering. Can I get a refund?"},
+  {label: "Frequent complainer", email: "tom.becker@example.com", subject: "Another problem",
+   body: "Order ORD-5005 is damaged again. I want my money back immediately."},
+];
+const STEPS = ["Complaint", "CRM", "ERP", "Policy", "Proposal", "Approval", "Systems", "Audit"];
+const TICKER = ["Opening a support ticket…", "Looking up the customer in the CRM…", "Checking the order in the ERP…",
+  "Evaluating company policy…", "Drafting a resolution with the model…", "Requesting human approval…"];
+
+let API_KEY = "", GROQ_KEY = "", ME = null, selected = null, scenario = 0;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money = (n) => "$" + Number(n || 0).toFixed(2);
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; setTimeout(() => t.style.display = "none", 4000); }
+const money = (n) => "$" + Number(n || 0).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const words = (s) => String(s || "").replaceAll("_", " ");
+const can = (scope) => !!ME && ME.scopes.includes(scope);
+function ago(iso) {
+  if (!iso) return "";
+  const utc = /[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z"; // the API sends UTC without an offset
+  const s = Math.max(0, (Date.now() - new Date(utc).getTime()) / 1000);
+  if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago"; return Math.floor(s / 86400) + " d ago";
+}
+let toastTimer;
+function toast(msg, bad = false) {
+  const t = $("toast"); t.textContent = msg; t.className = bad ? "bad" : ""; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = "none", 5000);
+}
+let tick;
+function busy(on, title) {
+  $("busy").style.display = on ? "grid" : "none"; clearInterval(tick);
+  if (!on) return;
+  $("busyTitle").textContent = title || "The agent is working"; let i = 0; $("ticker").textContent = TICKER[0];
+  tick = setInterval(() => { i = Math.min(i + 1, TICKER.length - 1); $("ticker").textContent = TICKER[i]; }, 2500);
+}
 
 async function api(path, opts = {}) {
   const headers = {"X-API-Key": API_KEY, ...(opts.body ? {"Content-Type": "application/json"} : {})};
   if (GROQ_KEY && path === "/v1/complaints") headers["X-Groq-Api-Key"] = GROQ_KEY;
   const r = await fetch(path, {...opts, headers});
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`);
+  if (!r.ok) {
+    const e = new Error(typeof data.detail === "string" ? data.detail : `Request failed (HTTP ${r.status})`);
+    e.status = r.status; throw e;
+  }
   return data;
 }
 
-async function connect() {
-  API_KEY = $("apiKey").value.trim(); GROQ_KEY = $("groqKey").value.trim();
-  $("apiKey").value = ""; $("groqKey").value = "";
+// ---- Roles and keys ---------------------------------------------------------------------------
+function renderRoles() {
+  $("roles").innerHTML = ROLES.map(r =>
+    `<button aria-pressed="${r.key === API_KEY}" class="${r.key === API_KEY ? "on" : ""}" title="${esc(r.hint)}" onclick="useRole('${r.key}')">${esc(r.label)}</button>`
+  ).join("") + `<button title="Use your own API key" onclick="customKey()">Custom key…</button>`;
+}
+async function useRole(key) {
+  API_KEY = key;
   try {
-    const me = await api("/v1/me");
-    $("who").textContent = `${me.user_id} · ${me.role} · approves up to ${money(me.approval_limit)}`;
-    refresh();
-  } catch (e) { toast(e.message); }
+    ME = await api("/v1/me");
+    renderRoles(); renderWho(); renderForm(); await refresh();
+    if (selected && can("workflows:read")) show(selected, false);
+  } catch (e) { ME = null; renderRoles(); renderWho(); toast(e.message, true); }
+}
+function customKey() {
+  const k = prompt("API key (X-API-Key):"); if (k && k.trim()) useRole(k.trim());
+}
+function setGroq(v) {
+  GROQ_KEY = v.trim(); $("groqKey").value = "";
+  const ok = GROQ_KEY.startsWith("gsk_");
+  $("groqChip").className = "chip " + (ok ? "ok" : "no");
+  $("groqChip").textContent = ok ? "Groq key ✓ in memory" : "Groq key: not set";
+  $("groqKey").style.display = ok ? "none" : ""; $("forget").style.display = ok ? "" : "none";
+  if (GROQ_KEY && !ok) toast("That doesn't look like a Groq key (they start with gsk_).", true);
+  renderForm();
+}
+function forgetKey() { GROQ_KEY = ""; setGroq(""); toast("Groq key forgotten."); }
+$("groqKey").addEventListener("change", e => setGroq(e.target.value));
+$("groqKey").addEventListener("keydown", e => { if (e.key === "Enter") setGroq(e.target.value); });
+
+function renderWho() {
+  if (!ME) { $("whobar").innerHTML = ""; return; }
+  const lim = ME.approval_limit ? ` · approves up to <b>${money(ME.approval_limit)}</b>` : "";
+  const mode = ME.llm?.key_mode === "byok" ? "bring your own key" : (ME.llm?.provider || "");
+  $("whobar").innerHTML = `<span class="who">Acting as <b>${esc(ME.user_id)}</b> · ${esc(words(ME.role))}${lim}</span>
+    <span class="who muted">Model: ${esc(ME.llm?.provider || "")} · ${esc(mode)}</span>`;
 }
 
+// ---- New complaint ----------------------------------------------------------------------------
+function pickScenario(i) {
+  scenario = i; const s = SCENARIOS[i];
+  $("f_email").value = s.email; $("f_subject").value = s.subject; $("f_body").value = s.body;
+  $("scenarios").innerHTML = SCENARIOS.map((x, j) =>
+    `<button type="button" class="${j === i ? "on" : ""}" onclick="pickScenario(${j})">${esc(x.label)}</button>`).join("");
+}
+function renderForm() {
+  let hint = "", ok = true;
+  const asIntake = `<button type="button" class="btn ghost sm" onclick="useRole('demo-intake')">Act as Intake</button>`;
+  if (!ME) { hint = asIntake; ok = false; }
+  else if (!can("complaints:create")) { hint = `${asIntake} <span>${esc(words(ME.role))} can't file complaints.</span>`; ok = false; }
+  else if (ME.llm?.key_mode === "byok" && ME.llm?.provider === "groq" && !GROQ_KEY) {
+    hint = `<a href="#" onclick="$('groqKey').focus(); window.scrollTo(0, 0); return false">Paste your Groq key first</a>`; ok = false;
+  }
+  $("submitBtn").disabled = !ok; $("submitHint").innerHTML = hint;
+}
 async function submitComplaint(ev) {
   ev.preventDefault();
   const body = Object.fromEntries(new FormData(ev.target));
-  try { const r = await api("/v1/complaints", {method: "POST", body: JSON.stringify(body)});
-        toast(`Submitted ${r.run_id}`); setTimeout(() => { refresh(); show(r.run_id); }, 1200); }
-  catch (e) { toast(e.message); }
+  busy(true, "The agent is working on the complaint");
+  try {
+    const r = await api("/v1/complaints", {method: "POST", body: JSON.stringify(body)});
+    selected = r.run_id;
+    if (can("workflows:read")) { await refresh(); await show(r.run_id); }
+    else { showSubmitted(r.run_id); if (window.innerWidth <= 960) $("detail").scrollIntoView({behavior: "smooth"}); }
+    toast("Complaint filed. The agent has proposed a resolution.");
+  } catch (e) { toast(e.message, true); }
+  finally { busy(false); }
+}
+function showSubmitted(runId) {
+  $("detail").innerHTML = `<div class="panel hero">
+    <div class="hero-t"><h3>Complaint filed</h3><span class="pill s-received">${esc(runId)}</span></div>
+    <div class="note info">The agent looked up the customer and order, checked policy and proposed a resolution.
+      Intake can't see the decision: switch to <b>Supervisor</b> (top bar) to review and approve it.</div>
+    <div style="margin-top:12px"><button class="btn" onclick="useRole('demo-supervisor')">Switch to Supervisor</button></div></div>`;
 }
 
+// ---- Lists ------------------------------------------------------------------------------------
 async function refresh() {
+  if (!ME) return;
+  const canRead = can("workflows:read"), canAp = can("approvals:read");
   try {
-    const [approvals, runs] = await Promise.all([api("/v1/approvals"), api("/v1/workflows?limit=20")]);
-    $("approvals").innerHTML = approvals.length ? approvals.map(a => `<div onclick="show('${a.run_id}')">
-      <b>${esc(a.proposal.action.replace("_", " "))}</b> ${money(a.amount)} <span class="muted">· needs ${esc(a.required_role)}</span>
-      <div class="muted mono">${esc(a.run_id)}</div></div>`).join("") : '<div class="muted">None</div>';
-    $("runs").innerHTML = runs.map(r => `<div class="${r.run_id === selected ? "sel" : ""}" onclick="show('${r.run_id}')">
-      <span class="pill s-${esc(r.status)}">${esc(r.status)}</span> ${esc(r.complaint.subject)}
-      <div class="muted mono">${esc(r.run_id)} · ${esc(r.summary.customer_name || r.complaint.customer_email)}</div></div>`).join("");
-  } catch (e) { toast(e.message); }
+    const [approvals, runs] = await Promise.all([
+      canAp ? api("/v1/approvals") : Promise.resolve(null),
+      canRead ? api("/v1/workflows?limit=25") : Promise.resolve(null)]);
+    $("apCount").textContent = approvals ? approvals.length : "–";
+    $("approvals").innerHTML = !approvals ? `<div class="empty">${esc(words(ME.role))} can't see approvals.</div>`
+      : approvals.length ? approvals.map(a => `<button class="item ${a.run_id === selected ? "sel" : ""}" onclick="show('${esc(a.run_id)}')">
+          <div class="t"><b>${esc(words(a.proposal.action))} · ${money(a.amount)}</b><span class="pill s-awaiting_approval">needs ${esc(words(a.required_role))}</span></div>
+          <div class="small muted">${esc(a.run_id)} · ${esc(ago(a.created_at))}</div></button>`).join("")
+      : `<div class="empty">Nothing waiting. Submit a complaint to start.</div>`;
+    $("runs").innerHTML = !runs ? `<div class="empty">${esc(words(ME.role))} can't see runs.</div>`
+      : runs.length ? runs.map(r => `<button class="item ${r.run_id === selected ? "sel" : ""}" onclick="show('${esc(r.run_id)}')">
+          <div class="t"><b>${esc(r.complaint.subject)}</b><span class="pill s-${esc(r.status)}">${esc(words(r.status))}</span></div>
+          <div class="small muted">${esc(r.summary?.customer_name || r.complaint.customer_email)} · ${esc(ago(r.created_at))}</div></button>`).join("")
+      : `<div class="empty">No runs yet.</div>`;
+  } catch (e) { toast(e.message, true); }
 }
 
-async function show(runId) {
+// ---- Run detail -------------------------------------------------------------------------------
+function stepStates(wf, audit) {
+  const st = wf.state || {}, s = wf.status, d = st.decision;
+  const esc_ = s === "escalated", rej = s === "rejected", fail = s === "failed";
+  const out = [
+    "done",
+    st.customer ? "done" : (esc_ || fail ? "stop" : "now"),
+    st.order ? "done" : (st.customer && (esc_ || fail) ? "stop" : ""),
+    st.policy ? (st.policy.requires_escalation ? "stop" : "done") : (st.order && (esc_ || fail) ? "stop" : ""),
+    st.proposal ? "done" : "",
+    d ? (d.approved ? "done" : "stop") : (s === "awaiting_approval" ? "now" : (esc_ && st.proposal ? "stop" : "")),
+    st.executed?.length ? "done" : (s === "executing" ? "now" : (fail && d?.approved ? "stop" : "")),
+    ["completed", "rejected", "escalated"].includes(s) && audit?.integrity?.valid ? "done" : "",
+  ];
+  if (rej) out[6] = "";
+  return out;
+}
+function evClass(t) {
+  if (t.startsWith("approval.")) return "human"; if (t === "tool.called") return "tool";
+  if (t.endsWith(".failed") || t.endsWith(".denied") || t.includes("override") || t.includes("fallback")) return "fail";
+  if (t.startsWith("workflow.completed")) return "end"; return "";
+}
+async function show(runId, scroll = true) {
   selected = runId;
+  if (!can("workflows:read")) { toast("This role can't open runs.", true); return; }
   try {
-    const [wf, audit] = await Promise.all([api(`/v1/workflows/${runId}`), api(`/v1/workflows/${runId}/audit`).catch(() => null)]);
-    const st = wf.state || {}, p = st.proposal;
-    let html = `<div class="card"><div class="row"><h2 style="margin:0 auto 0 0">${esc(wf.complaint.subject)}</h2>
-      <span class="pill s-${esc(wf.status)}">${esc(wf.status)}</span></div>
-      <p>${esc(wf.complaint.body)}</p>
-      <div class="grid2"><div><b>Customer</b><br>${esc(st.customer?.name || "–")} <span class="muted">${esc(st.customer?.tier || "")}</span></div>
-      <div><b>Order</b><br>${esc(st.order?.id || "–")} <span class="muted">${st.order ? money(st.order.total) + " · " + esc(st.order.status) : ""}</span></div>
-      <div><b>Triage</b><br>${esc(st.triage?.category || "–")} <span class="muted">${esc(st.triage?.sentiment || "")}</span></div>
-      <div><b>Ticket</b><br><span class="mono">${esc(st.ticket_id || "–")}</span></div></div>
-      ${wf.error ? `<p style="color:var(--bad)">${esc(wf.error)}</p>` : ""}</div>`;
-    if (st.policy) html += `<div class="card"><h2>Policy findings</h2><ul>${st.policy.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>`;
+    const [wf, audit] = await Promise.all([api(`/v1/workflows/${runId}`), can("audit:read") ? api(`/v1/workflows/${runId}/audit`).catch(() => null) : null]);
+    const st = wf.state || {}, p = st.proposal, c = st.customer, o = st.order, t = st.triage, pol = st.policy;
+    const states = stepStates(wf, audit);
+    let h = `<div class="panel"><div class="hero">
+      <div class="hero-t"><h3>${esc(wf.complaint.subject)}</h3><span class="pill s-${esc(wf.status)}">${esc(words(wf.status))}</span></div>
+      <div class="small muted" style="margin-top:4px">${esc(wf.run_id)} · ${esc(wf.complaint.customer_email)} · via ${esc(wf.complaint.channel || "web")} · ${esc(ago(wf.created_at))}</div>
+      <div class="quote">${esc(wf.complaint.body)}</div></div>
+      <div class="steps">${STEPS.map((n, i) => `<div class="step ${states[i]}"><div class="dot">${states[i] === "done" ? "✓" : states[i] === "stop" ? "!" : i + 1}</div>${n}</div>`).join("")}</div></div>`;
+
+    h += `<div class="panel"><div class="panel-b"><div class="facts">
+      <div class="fact"><div class="k">Customer <span class="sys">CRM</span></div><div class="v">${esc(c?.name || "–")}</div>
+        <div class="s">${c ? `${esc(c.tier)} tier · ${esc(c.account_status)} · ${c.open_complaints_90d} complaints in 90 days` : ""}</div></div>
+      <div class="fact"><div class="k">Order <span class="sys">ERP</span></div><div class="v">${esc(o?.id || "–")}</div>
+        <div class="s">${o ? `${money(o.total)} · ${esc(o.status)}` : ""}</div></div>
+      <div class="fact"><div class="k">Triage <span class="sys">model</span></div><div class="v">${esc(words(t?.category) || "–")}</div>
+        <div class="s">${t ? `${esc(t.sentiment)} · ${esc(t.urgency)} urgency` : ""}</div></div>
+      <div class="fact"><div class="k">Ticket <span class="sys">helpdesk</span></div><div class="v mono" style="font-size:14px">${esc(st.ticket_id || "–")}</div>
+        <div class="s">${esc(t?.summary || "")}</div></div>
+    </div>${wf.error ? `<div class="note bad">${esc(typeof wf.error === "string" ? wf.error : JSON.stringify(wf.error))}</div>` : ""}</div></div>`;
+
+    h += `<div class="two"><div>`;
     if (p) {
-      html += `<div class="card"><h2>Proposed resolution (${esc(p.reasoner)})</h2>
-        <p><b>${esc(p.action.replace("_", " "))}</b> ${p.action !== "replacement" ? money(p.amount) : "(value " + money(p.amount) + ")"} · <span class="muted">${esc(p.policy_refs.join(", "))}</span></p>
-        <p>${esc(p.rationale)}</p><label>Email to customer (sent only if approved)</label><pre>${esc(p.customer_message)}</pre>`;
-      if (wf.waiting_for_human) {
-        const opts = p.alternatives.map((a, i) => a.action === "escalate" ? "" :
-          `<option value="${i}" ${i === p.option_index ? "selected" : ""}>${esc(a.action)} ${money(a.amount)}</option>`).join("");
-        html += `<div class="row" style="margin-top:10px"><select id="opt">${opts}</select>
-          <input id="comment" placeholder="Comment (optional)" style="flex:1">
-          <button onclick="decide('${st.approval_id}', true)">Approve</button>
-          <button class="bad" onclick="decide('${st.approval_id}', false)">Reject</button></div>`;
+      const val = p.action === "replacement" ? `<span class="small muted">replacement worth</span> ${money(p.amount)}` : money(p.amount);
+      h += `<div class="panel proposal"><div class="panel-h"><h2>Proposed resolution</h2><span class="pill">${esc(p.reasoner)}</span></div><div class="panel-b">
+        <div class="action">${esc(words(p.action))}</div><div class="amount">${p.action === "escalate" ? "Escalate" : val}</div>
+        <div style="margin:6px 0 8px">${(p.policy_refs || []).map(r => `<span class="ref">${esc(r)}</span>`).join("")}</div>
+        <div>${esc(p.rationale)}</div>
+        <label>Email to the customer <span class="muted">(sent only if approved)</span></label><div class="email">${esc(p.customer_message)}</div>`;
+      if (wf.waiting_for_human && can("approvals:decide")) {
+        const opts = (p.alternatives || []).map((a, i) => a.action === "escalate" ? "" :
+          `<option value="${i}" ${i === p.option_index ? "selected" : ""}>${esc(words(a.action))} · ${money(a.amount)}</option>`).join("");
+        const over = ME.approval_limit != null && p.amount > ME.approval_limit;
+        h += `<div class="decide"><b>Your decision</b>
+          ${over ? `<div class="small" style="color:var(--bad)">${money(p.amount)} is above your ${money(ME.approval_limit)} limit: the server will refuse an approval. Switch to a higher role.</div>` : ""}
+          <div class="row"><select id="opt" aria-label="Resolution option">${opts}</select>
+          <input id="comment" placeholder="Comment for the audit trail (optional)"></div>
+          <div class="row"><button class="btn ok" onclick="decide('${esc(st.approval_id)}', true)">Approve and execute</button>
+          <button class="btn bad" onclick="decide('${esc(st.approval_id)}', false)">Reject</button></div></div>`;
+      } else if (wf.waiting_for_human) {
+        h += `<div class="note info">Waiting for someone with approval rights. Switch to Supervisor or Finance.</div>`;
       }
-      html += `</div>`;
+      if (st.decision) h += `<div class="note ${st.decision.approved ? "ok" : "bad"}">${st.decision.approved ? "Approved" : "Rejected"} by <b>${esc(st.decision.approver_id)} <span class="muted">(${esc(words(st.decision.approver_role))})</span></b>${st.decision.comment ? `: “${esc(st.decision.comment)}”` : ""}</div>`;
+      h += `</div></div>`;
+    } else if (wf.status === "escalated") {
+      h += `<div class="panel"><div class="panel-h"><h2>Escalated to a person</h2></div><div class="panel-b">
+        <div class="note bad">${esc(pol?.escalation_reason || "Escalated without an automatic proposal.")}</div></div></div>`;
     }
-    if (st.executed?.length) html += `<div class="card"><h2>Systems updated</h2><table>${st.executed.map(e =>
-      `<tr><td>${esc(e.system)}</td><td>${esc(e.action)}</td><td class="mono">${esc(e.ref)}</td></tr>`).join("")}</table></div>`;
-    if (audit) html += `<div class="card"><h2>Audit trail · ${audit.integrity.valid ? "✔ chain intact" : "✘ chain broken"} · ${audit.events.length} events</h2>
-      <table>${audit.events.map(e => `<tr><td class="mono">${e.seq}</td><td class="mono">${esc(e.timestamp.slice(11, 19))}</td>
-      <td>${esc(e.actor)}</td><td><b>${esc(e.type)}</b> ${e.data.tool ? `<span class="mono">${esc(e.data.tool)}</span>` : ""}</td></tr>`).join("")}</table></div>`;
-    $("detail").innerHTML = html;
+    if (pol) h += `<div class="panel"><div class="panel-h"><h2>Policy check</h2><span class="pill">${esc(pol.policy_version || "")}</span></div><div class="panel-b">
+      <ul class="clean">${(pol.findings || []).map(f => `<li>${esc(f)}</li>`).join("")}</ul>
+      ${pol.requires_escalation ? `<div class="note bad">${esc(pol.escalation_reason || "Requires escalation")}</div>` : ""}</div></div>`;
+    h += `</div><div>`;
+    if (st.executed?.length) h += `<div class="panel"><div class="panel-h"><h2>Systems updated</h2></div><div class="panel-b"><table class="upd">${st.executed.map(e =>
+      `<tr><td><span class="sys">${esc(e.system.toUpperCase())}</span></td><td>${esc(words(e.action))}</td><td class="mono" style="text-align:right">${esc(e.ref)}</td></tr>`).join("")}</table></div></div>`;
+    if (audit) h += `<div class="panel"><div class="panel-h"><h2>Audit trail</h2>
+        <span class="integrity ${audit.integrity.valid ? "ok" : "bad"}">${audit.integrity.valid ? "✓ hash chain intact" : "✗ chain broken"}</span></div>
+      <div class="panel-b"><div class="small muted">${audit.events.length} events, each hashed with the one before it, so any edit is detectable.</div>
+      <div class="tl">${audit.events.map(e => `<div class="ev ${evClass(e.type)}"><div class="h"><b>${esc(e.type)}</b>
+        ${e.data?.tool ? `<span class="mono">${esc(e.data.tool)}</span>` : ""}<span class="small muted">${esc(e.actor)} · ${esc((e.timestamp || "").slice(11, 19))}</span></div></div>`).join("")}</div></div></div>`;
+    h += `</div></div>`;
+    $("detail").innerHTML = h;
+    if (scroll && window.innerWidth <= 960) $("detail").scrollIntoView({behavior: "smooth", block: "start"});
     refresh();
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message, true); }
 }
 
 async function decide(approvalId, approved) {
   const body = {approved, comment: $("comment").value || null, option_index: Number($("opt").value)};
-  try { await api(`/v1/approvals/${approvalId}/decision`, {method: "POST", body: JSON.stringify(body)});
-        toast(approved ? "Approved: agent is updating the systems" : "Rejected"); setTimeout(() => show(selected), 1200); }
-  catch (e) { toast(e.message); }
+  busy(true, approved ? "Updating ERP, email, ticketing and CRM" : "Recording the rejection");
+  $("ticker").textContent = approved ? "Issuing the refund or replacement, emailing the customer, closing the ticket…" : "";
+  clearInterval(tick);
+  try {
+    await api(`/v1/approvals/${approvalId}/decision`, {method: "POST", body: JSON.stringify(body)});
+    toast(approved ? "Approved: the systems have been updated." : "Rejected: the customer was not contacted.");
+    await show(selected, false);
+  } catch (e) { toast(e.message, true); }
+  finally { busy(false); }
 }
+
+renderRoles(); pickScenario(0); renderForm();
 </script>
 </body>
 </html>
