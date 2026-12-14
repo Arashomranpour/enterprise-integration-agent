@@ -1,0 +1,15 @@
+.env
+.claude/
+.venv/
+__pycache__/
+*.pyc
+*.db
+*.db-*
+.pytest_cache/
+.ruff_cache/
+.deepeval/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

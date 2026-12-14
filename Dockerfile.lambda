@@ -1,0 +1,18 @@
+# AWS Lambda image: the same FastAPI app, run by the AWS Lambda Web Adapter extension.
+# Lambda starts uvicorn once per instance and forwards each Function URL request to it.
+FROM python:3.12-slim AS build
+COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY app ./app
+COPY policies ./policies
+
+FROM python:3.12-slim
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
+WORKDIR /app
+COPY --from=build /app /app
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    AWS_LWA_PORT=8000 AWS_LWA_READINESS_CHECK_PATH=/health
+CMD ["uvicorn", "app.api.main:app", "--host", "127.0.0.1", "--port", "8000"]

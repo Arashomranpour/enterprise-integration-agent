@@ -1,0 +1,68 @@
+# Full local stack: Postgres, Redis, three MCP servers, API and worker.
+# The API and worker reach CRM / ERP / ticketing only through the MCP servers.
+x-app: &app
+  build: .
+  image: enterprise-integration-agent:local
+  restart: unless-stopped
+  env_file: [.env]
+  environment: &app-env
+    DATABASE_URL: postgresql+psycopg://eia:eia@postgres:5432/eia
+    MOCK_DATABASE_URL: postgresql+psycopg://eia:eia@postgres:5432/mocksystems
+    REDIS_URL: redis://redis:6379/0
+    QUEUE_BACKEND: redis
+    CRM_ADAPTER: mcp
+    ERP_ADAPTER: mcp
+    TICKETING_ADAPTER: mcp
+    EMAIL_ADAPTER: mcp
+    CRM_MCP_URL: http://mcp-crm:8101/mcp
+    ERP_MCP_URL: http://mcp-erp:8102/mcp
+    TICKETING_MCP_URL: http://mcp-ticketing:8103/mcp
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: eia, POSTGRES_PASSWORD: eia, POSTGRES_DB: eia}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U eia"], interval: 3s, retries: 20}
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:7-alpine
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20}
+
+  mcp-crm:
+    <<: *app
+    command: ["python", "-m", "app.mcp_servers", "crm", "--host", "0.0.0.0", "--port", "8101"]
+    environment: {<<: *app-env, CRM_BACKEND: mock, MCP_ALLOWED_HOSTS: "mcp-crm:8101,localhost:8101"}
+    healthcheck: {disable: true}
+
+  mcp-erp:
+    <<: *app
+    command: ["python", "-m", "app.mcp_servers", "erp", "--host", "0.0.0.0", "--port", "8102"]
+    environment: {<<: *app-env, ERP_BACKEND: mock, MCP_ALLOWED_HOSTS: "mcp-erp:8102,localhost:8102"}
+    healthcheck: {disable: true}
+
+  mcp-ticketing:
+    <<: *app
+    command: ["python", "-m", "app.mcp_servers", "ticketing", "--host", "0.0.0.0", "--port", "8103"]
+    environment: {<<: *app-env, TICKETING_BACKEND: mock, MCP_ALLOWED_HOSTS: "mcp-ticketing:8103,localhost:8103"}
+    healthcheck: {disable: true}
+
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+    depends_on: [postgres, redis, mcp-crm, mcp-erp, mcp-ticketing]
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    depends_on: [postgres, redis, mcp-crm, mcp-erp, mcp-ticketing]
+    healthcheck: {disable: true}
+
+volumes:
+  pgdata:

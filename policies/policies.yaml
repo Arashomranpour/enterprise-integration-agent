@@ -1,0 +1,56 @@
+# Customer complaint resolution policy. The policy engine enforces `rules`; `documents` are cited
+# to the approver and fed to the model as context. Edit here, not in code.
+version: "2026-12"
+
+rules:
+  return_window_days: 30
+  tier_window_bonus_days: {standard: 0, gold: 15, platinum: 30}
+  late_delivery_after_days: 10          # order not delivered this many days after placing = late
+  late_delivery_credit_pct: {standard: 10, gold: 15, platinum: 20}
+  goodwill_credit_pct: {standard: 0, gold: 5, platinum: 10}   # out-of-window gesture, tier-based
+  frequent_complainer_threshold: 3      # open complaints in 90 days -> supervisor review
+  blocked_account_statuses: [suspended, closed]
+
+  # Which resolutions each complaint category may get, in order of preference.
+  category_resolutions:
+    damaged:        [replacement, refund]
+    defective:      [replacement, refund]
+    wrong_item:     [replacement, refund]
+    missing_item:   [replacement, refund]
+    late_delivery:  [partial_refund]
+    quality:        [refund]
+    billing:        [escalate]
+    other:          [escalate]
+
+documents:
+  - id: POL-RET-001
+    title: Returns and refunds window
+    text: >
+      Customers may get a full refund or a replacement for damaged, defective, wrong or missing items
+      within 30 days of delivery. Gold customers get 15 extra days and Platinum customers 30 extra days.
+      Refunds go back to the original payment method and never exceed the amount paid minus prior refunds.
+  - id: POL-RET-002
+    title: Replacements
+    text: >
+      Replacements are offered first for damaged, defective, wrong or missing items when the item is in
+      stock. If it is out of stock, offer a full refund instead.
+  - id: POL-DEL-001
+    title: Late deliveries
+    text: >
+      An order not delivered within 10 days of purchase is late. Offer a partial refund of 10% of the
+      order total (15% for Gold, 20% for Platinum). Do not cancel an order that has already shipped.
+  - id: POL-GW-001
+    title: Goodwill outside the window
+    text: >
+      Outside the return window, no refund is owed. Gold and Platinum customers may be offered a goodwill
+      credit of 5% or 10% of the order total. Standard customers are told the window has passed.
+  - id: POL-RISK-001
+    title: Risk review
+    text: >
+      Customers with 3 or more complaints in the last 90 days, and suspended or closed accounts, are not
+      resolved automatically: the case goes to a human with the agent's findings.
+  - id: POL-APR-001
+    title: Approval limits
+    text: >
+      Every refund or replacement needs human approval. Support agents approve up to $100, supervisors up
+      to $1,000, finance managers above that.

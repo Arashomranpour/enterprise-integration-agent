@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integration Agent Console</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6a7285; --line:#e3e6ec; --accent:#2f5bea;
+          --ok:#1f8a5b; --warn:#b26a00; --bad:#c23b3b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:12px; align-items:center; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0 auto 0 0; }
+  input, select, textarea, button { font:inherit; }
+  input, select, textarea { border:1px solid var(--line); border-radius:6px; padding:6px 8px; background:#fff; }
+  button { border:0; border-radius:6px; padding:7px 12px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:#eef1f6; color:var(--ink); }
+  button.bad { background:var(--bad); }
+  main { display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:16px 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:16px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 10px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
+  form input, form textarea { width:100%; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .list > div { padding:8px; border-radius:6px; cursor:pointer; border:1px solid transparent; }
+  .list > div:hover, .list > div.sel { background:#f0f4ff; border-color:#d6e0ff; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#eef1f6; }
+  .s-completed { background:#e2f4ea; color:var(--ok); } .s-awaiting_approval { background:#fff2dc; color:var(--warn); }
+  .s-escalated, .s-failed { background:#fbe5e5; color:var(--bad); } .s-rejected { background:#eee; }
+  .muted { color:var(--muted); } .mono { font-family:ui-monospace, Consolas, monospace; font-size:12px; }
+  pre { white-space:pre-wrap; background:#f7f8fb; border:1px solid var(--line); border-radius:6px; padding:8px; margin:6px 0; }
+  table { width:100%; border-collapse:collapse; } td, th { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  #toast { position:fixed; bottom:16px; right:16px; background:var(--ink); color:#fff; padding:10px 14px; border-radius:8px; display:none; max-width:420px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Enterprise Integration Agent</h1>
+  <input id="apiKey" type="password" placeholder="X-API-Key" autocomplete="off" size="16">
+  <input id="groqKey" type="password" placeholder="Groq key (BYOK mode only)" autocomplete="off" size="22">
+  <button class="secondary" onclick="connect()">Connect</button>
+  <span id="who" class="muted"></span>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>New complaint</h2>
+      <form id="complaintForm" onsubmit="submitComplaint(event)">
+        <label>Customer email</label><input name="customer_email" value="maria.lopez@example.com" required>
+        <label>Subject</label><input name="subject" value="Blender arrived broken" required>
+        <label>Message</label><textarea name="body" rows="4" required>My order ORD-5001 arrived with a cracked jug. Please help.</textarea>
+        <div class="row" style="margin-top:10px"><button>Submit</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="row"><h2 style="margin-right:auto">Pending approvals</h2><button class="secondary" onclick="refresh()">Refresh</button></div>
+      <div id="approvals" class="list"></div>
+    </div>
+    <div class="card">
+      <h2>Recent runs</h2>
+      <div id="runs" class="list"></div>
+    </div>
+  </section>
+  <section id="detail"><div class="card muted">Connect with an API key, then pick a run.</div></section>
+</main>
+<div id="toast"></div>
+<script>
+// Keys live in this page's memory only: never stored, never put in URLs.
+let API_KEY = "", GROQ_KEY = "", selected = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n) => "$" + Number(n || 0).toFixed(2);
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; setTimeout(() => t.style.display = "none", 4000); }
+
+async function api(path, opts = {}) {
+  const headers = {"X-API-Key": API_KEY, ...(opts.body ? {"Content-Type": "application/json"} : {})};
+  if (GROQ_KEY && path === "/v1/complaints") headers["X-Groq-Api-Key"] = GROQ_KEY;
+  const r = await fetch(path, {...opts, headers});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${r.status}`);
+  return data;
+}
+
+async function connect() {
+  API_KEY = $("apiKey").value.trim(); GROQ_KEY = $("groqKey").value.trim();
+  $("apiKey").value = ""; $("groqKey").value = "";
+  try {
+    const me = await api("/v1/me");
+    $("who").textContent = `${me.user_id} · ${me.role} · approves up to ${money(me.approval_limit)}`;
+    refresh();
+  } catch (e) { toast(e.message); }
+}
+
+async function submitComplaint(ev) {
+  ev.preventDefault();
+  const body = Object.fromEntries(new FormData(ev.target));
+  try { const r = await api("/v1/complaints", {method: "POST", body: JSON.stringify(body)});
+        toast(`Submitted ${r.run_id}`); setTimeout(() => { refresh(); show(r.run_id); }, 1200); }
+  catch (e) { toast(e.message); }
+}
+
+async function refresh() {
+  try {
+    const [approvals, runs] = await Promise.all([api("/v1/approvals"), api("/v1/workflows?limit=20")]);
+    $("approvals").innerHTML = approvals.length ? approvals.map(a => `<div onclick="show('${a.run_id}')">
+      <b>${esc(a.proposal.action.replace("_", " "))}</b> ${money(a.amount)} <span class="muted">· needs ${esc(a.required_role)}</span>
+      <div class="muted mono">${esc(a.run_id)}</div></div>`).join("") : '<div class="muted">None</div>';
+    $("runs").innerHTML = runs.map(r => `<div class="${r.run_id === selected ? "sel" : ""}" onclick="show('${r.run_id}')">
+      <span class="pill s-${esc(r.status)}">${esc(r.status)}</span> ${esc(r.complaint.subject)}
+      <div class="muted mono">${esc(r.run_id)} · ${esc(r.summary.customer_name || r.complaint.customer_email)}</div></div>`).join("");
+  } catch (e) { toast(e.message); }
+}
+
+async function show(runId) {
+  selected = runId;
+  try {
+    const [wf, audit] = await Promise.all([api(`/v1/workflows/${runId}`), api(`/v1/workflows/${runId}/audit`).catch(() => null)]);
+    const st = wf.state || {}, p = st.proposal;
+    let html = `<div class="card"><div class="row"><h2 style="margin:0 auto 0 0">${esc(wf.complaint.subject)}</h2>
+      <span class="pill s-${esc(wf.status)}">${esc(wf.status)}</span></div>
+      <p>${esc(wf.complaint.body)}</p>
+      <div class="grid2"><div><b>Customer</b><br>${esc(st.customer?.name || "–")} <span class="muted">${esc(st.customer?.tier || "")}</span></div>
+      <div><b>Order</b><br>${esc(st.order?.id || "–")} <span class="muted">${st.order ? money(st.order.total) + " · " + esc(st.order.status) : ""}</span></div>
+      <div><b>Triage</b><br>${esc(st.triage?.category || "–")} <span class="muted">${esc(st.triage?.sentiment || "")}</span></div>
+      <div><b>Ticket</b><br><span class="mono">${esc(st.ticket_id || "–")}</span></div></div>
+      ${wf.error ? `<p style="color:var(--bad)">${esc(wf.error)}</p>` : ""}</div>`;
+    if (st.policy) html += `<div class="card"><h2>Policy findings</h2><ul>${st.policy.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>`;
+    if (p) {
+      html += `<div class="card"><h2>Proposed resolution (${esc(p.reasoner)})</h2>
+        <p><b>${esc(p.action.replace("_", " "))}</b> ${p.action !== "replacement" ? money(p.amount) : "(value " + money(p.amount) + ")"} · <span class="muted">${esc(p.policy_refs.join(", "))}</span></p>
+        <p>${esc(p.rationale)}</p><label>Email to customer (sent only if approved)</label><pre>${esc(p.customer_message)}</pre>`;
+      if (wf.waiting_for_human) {
+        const opts = p.alternatives.map((a, i) => a.action === "escalate" ? "" :
+          `<option value="${i}" ${i === p.option_index ? "selected" : ""}>${esc(a.action)} ${money(a.amount)}</option>`).join("");
+        html += `<div class="row" style="margin-top:10px"><select id="opt">${opts}</select>
+          <input id="comment" placeholder="Comment (optional)" style="flex:1">
+          <button onclick="decide('${st.approval_id}', true)">Approve</button>
+          <button class="bad" onclick="decide('${st.approval_id}', false)">Reject</button></div>`;
+      }
+      html += `</div>`;
+    }
+    if (st.executed?.length) html += `<div class="card"><h2>Systems updated</h2><table>${st.executed.map(e =>
+      `<tr><td>${esc(e.system)}</td><td>${esc(e.action)}</td><td class="mono">${esc(e.ref)}</td></tr>`).join("")}</table></div>`;
+    if (audit) html += `<div class="card"><h2>Audit trail · ${audit.integrity.valid ? "✔ chain intact" : "✘ chain broken"} · ${audit.events.length} events</h2>
+      <table>${audit.events.map(e => `<tr><td class="mono">${e.seq}</td><td class="mono">${esc(e.timestamp.slice(11, 19))}</td>
+      <td>${esc(e.actor)}</td><td><b>${esc(e.type)}</b> ${e.data.tool ? `<span class="mono">${esc(e.data.tool)}</span>` : ""}</td></tr>`).join("")}</table></div>`;
+    $("detail").innerHTML = html;
+    refresh();
+  } catch (e) { toast(e.message); }
+}
+
+async function decide(approvalId, approved) {
+  const body = {approved, comment: $("comment").value || null, option_index: Number($("opt").value)};
+  try { await api(`/v1/approvals/${approvalId}/decision`, {method: "POST", body: JSON.stringify(body)});
+        toast(approved ? "Approved: agent is updating the systems" : "Rejected"); setTimeout(() => show(selected), 1200); }
+  catch (e) { toast(e.message); }
+}
+</script>
+</body>
+</html>

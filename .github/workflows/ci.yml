@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run pytest -q
+      - name: Agent evals (deterministic metrics, heuristic reasoner)
+        run: uv run pytest evals -q
+        env:
+          DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+
+  llm-evals:
+    # LLM-judged DeepEval metrics. Runs only when the repository has a GROQ_API_KEY secret.
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+      - name: deepeval
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then echo "No GROQ_API_KEY secret; skipping"; exit 0; fi
+          uv run deepeval test run evals/test_agent_eval.py
+
+  terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dir: [infra/terraform, infra/terraform-ecs]
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t enterprise-integration-agent:ci .
+      - run: docker build -f Dockerfile.lambda -t enterprise-integration-agent:lambda-ci .

@@ -1,0 +1,10 @@
+region      = "us-east-1"
+environment = "dev"
+image_tag   = "latest"
+
+# Real deployments: replace with long random keys, or swap API-key auth for your IdP.
+api_keys_json = "{\"change-me-intake\":{\"user_id\":\"web-form\",\"role\":\"intake\"},\"change-me-supervisor\":{\"user_id\":\"pat\",\"role\":\"supervisor\"}}"
+
+# Public demo: bring-your-own-key, nothing stored.
+llm_provider = "groq"
+llm_key_mode = "byok"
